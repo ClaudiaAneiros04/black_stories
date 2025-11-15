@@ -43,10 +43,10 @@ class ChatOrchestrator:
         """
         Starts the Black Stories game.
         """
-        self.console.print("[bold yellow]Welcome to Black Stories AI![/bold yellow]")
+        self.console.print("[bold yellow]¡Bienvenido a Black Stories AI![/bold yellow]")
         
         # 1. Narrator generates the story
-        story_prompt = self.narrator_prompt + "\nPlease generate a Black Story now."
+        story_prompt = self.narrator_prompt + "\nPor favor, genera una Black Story ahora."
         full_story = self.narrator.generate_content(story_prompt)
         
         if not full_story:
@@ -57,9 +57,9 @@ class ChatOrchestrator:
         summary_and_question_prompt = f"Extract the summary and the question from the following Black Story, but not the answer:\n\n{full_story}"
         summary_and_question = self.narrator.generate_content(summary_and_question_prompt)
 
-        self.console.print("\n[bold]Narrator:[/bold]")
+        self.console.print("\n[bold blue]Narrador:[/bold blue]")
         self.console.print(Markdown(summary_and_question))
-        self.conversation_history.append(f"**Narrator:**\n{summary_and_question}\n")
+        self.conversation_history.append(f"**Narrador:**\n{summary_and_question}\n")
 
         # 2. Detective starts asking questions
         self._game_loop(summary_and_question, full_story)
@@ -68,43 +68,56 @@ class ChatOrchestrator:
         """
         Manages the main game loop of questions and answers.
         """
-        while True:
+        turn = 0
+        while turn < 10:
+            turn += 1
             # Detective's turn
-            detective_turn_prompt = self.detective_prompt + f"\nHere is the story summary: '{story_summary}'\nWhat is your next question?"
+            detective_turn_prompt = self.detective_prompt + f"\nAquí está el resumen de la historia: '{story_summary}'\nHistorial de la conversación:\n{''.join(self.conversation_history)}\n¿Cuál es tu siguiente pregunta?"
             question = self.detective.generate_content(detective_turn_prompt)
 
             if not question:
-                self.console.print("[bold red]Error: The Detective failed to ask a question.[/bold red]")
+                self.console.print("[bold red]Error: El Detective no ha hecho ninguna pregunta.[/bold red]")
                 break
 
-            self.console.print(f"\n[bold]Detective:[/bold] {question}")
+            self.console.print(f"\n[bold green]Detective (Turno {turn}):[/bold green] {question}")
             self.conversation_history.append(f"**Detective:** {question}\n")
 
-            if question.lower().strip().startswith("the answer is:"):
+            if question.lower().strip().startswith("resuelvo:"):
                 self._narrator_evaluates(question, full_story)
-                break
+                return
             
-            input("\nPress Enter to get the Narrator's answer...")
+            input("\nPresiona Enter para obtener la respuesta del Narrador...")
 
             # Narrator's turn
-            narrator_turn_prompt = self.narrator_prompt + f"\nThe full story is: '{full_story}'\nThe detective's question is: '{question}'\nWhat is your answer?"
+            narrator_turn_prompt = self.narrator_prompt + f"\nLa historia completa es: '{full_story}'\nLa pregunta del detective es: '{question}'\n¿Cuál es tu respuesta?"
             
             while True:
                 answer = self.narrator.generate_content(narrator_turn_prompt)
-                if answer and answer.lower().strip() in ["yes", "no", "not relevant"]:
-                    self.console.print(f"\n[bold]Narrator:[/bold] {answer}")
-                    self.conversation_history.append(f"**Narrator:** {answer}\n")
-                    break
-                else:
-                    self.console.print("[italic yellow]Narrator is thinking...[/italic yellow]")
+                if answer:
+                    cleaned_answer = answer.lower().strip()
+                    if "sí" in cleaned_answer or "no" in cleaned_answer or "no es relevante" in cleaned_answer:
+                        self.console.print(f"\n[bold blue]Narrador:[/bold blue] {answer}")
+                        self.conversation_history.append(f"**Narrador:** {answer}\n")
+                        break
+                
+                self.console.print("[italic yellow]El narrador está pensando...[/italic yellow]")
+        
+        # After 10 turns, the detective must solve
+        self.console.print("\n[bold yellow]Has alcanzado el límite de 10 preguntas. Ahora debes resolver el misterio.[/bold yellow]")
+        detective_turn_prompt = self.detective_prompt + f"\nAquí está el resumen de la historia: '{story_summary}'\nHistorial de la conversación:\n{''.join(self.conversation_history)}\nDebes resolver el misterio. Empieza tu respuesta con 'RESUELVO:'."
+        question = self.detective.generate_content(detective_turn_prompt)
+        self.console.print(f"\n[bold green]Detective:[/bold green] {question}")
+        self.conversation_history.append(f"**Detective:** {question}\n")
+        self._narrator_evaluates(question, full_story)
+
 
     def _narrator_evaluates(self, final_answer, full_story):
         """
         The Narrator evaluates the Detective's final answer.
         """
-        evaluation_prompt = f"The detective's final answer is: '{final_answer}'. The true story is: '{full_story}'. Did the detective solve the mystery? Respond with only 'You won!' or 'You lost!'."
+        evaluation_prompt = f"La respuesta final del detective es: '{final_answer}'. La historia real es: '{full_story}'. ¿Resolvió el detective el misterio? Responde con '¡Has ganado!' o '¡Has perdido!' y luego revela la solución completa."
         result = self.narrator.generate_content(evaluation_prompt)
         
-        self.console.print(f"\n[bold]Narrator:[/bold] {result}")
-        self.conversation_history.append(f"**Narrator:** {result}\n")
-        self.console.print("\n[bold yellow]Game Over![/bold yellow]")
+        self.console.print(f"\n[bold blue]Narrador:[/bold blue] {result}")
+        self.conversation_history.append(f"**Narrador:** {result}\n")
+        self.console.print("\n[bold yellow]¡Fin del juego![/bold yellow]")
