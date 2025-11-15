@@ -42,19 +42,39 @@ This project is a terminal-based application where two AI models from Gemini int
 Run the application from the root directory:
 
 ```bash
-python -m src.main
+python main.py
 ```
 
 ### Command-line Arguments
 
--   `-m1` or `--model1`: Specify the Gemini model for the Narrator (default: `gemini-pro`).
--   `-m2` or `--model2`: Specify the Gemini model for the Detective (default: `gemini-pro`).
+-   `-p1` or `--provider1`: Specify the provider for the Narrator (`gemini` or `ollama`, default: `gemini`).
+-   `-m1` or `--model1`: Specify the model for the Narrator (e.g., `gemini-pro`, `llama2`, default: `gemini-pro`).
+-   `-p2` or `--provider2`: Specify the provider for the Detective (`gemini` or `ollama`, default: `gemini`).
+-   `-m2` or `--model2`: Specify the model for the Detective (e.g., `gemini-pro`, `llama2`, default: `gemini-pro`).
+-   `--ollama-host`: URL for the Ollama server (e.g., `http://localhost:11434`, default: local).
 -   `-o` or `--output`: Specify the output format for the conversation log (default: `md`).
 
-**Example:**
+**Examples:**
 
+Using Gemini models:
 ```bash
-python -m src.main --model1 gemini-1.5-flash --model2 gemini-1.5-pro --output txt
+python main.py --provider1 gemini --model1 gemini-1.5-flash --provider2 gemini --model2 gemini-1.5-pro
+```
+
+Using Ollama models (local):
+```bash
+python main.py --provider1 ollama --model1 llama2 --provider2 ollama --model2 llama2
+```
+
+Using Ollama models (remote via IP):
+```bash
+python main.py --provider1 ollama --model1 llama2 --provider2 ollama --model2 llama2 --ollama-host http://192.168.1.100:11434
+```
+(Replace `192.168.1.100` with the actual IP address of your Ollama server.)
+
+Mixing providers:
+```bash
+python main.py --provider1 gemini --model1 gemini-pro --provider2 ollama --model2 llama2 --ollama-host http://localhost:11434
 ```
 
 ## Project Structure
@@ -67,11 +87,11 @@ python -m src.main --model1 gemini-1.5-flash --model2 gemini-1.5-pro --output tx
 ├── main.py
 ├── pyproject.toml
 ├── README.md
-└── src
-    ├── chat_orchestrator.py
-    ├── conversation_saver.py
-    ├── gemini_provider.py
-    └── main.py
+├── chat_orchestrator.py
+├── conversation_saver.py
+├── gemini_provider.py
+├── ollama_provider.py
+└── main.py
 ```
 
 ## Troubleshooting

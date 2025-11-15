@@ -8,4 +8,5 @@ dependencies = [
     "google-generativeai",
     "python-dotenv",
     "rich",
+    "ollama",
 ]
