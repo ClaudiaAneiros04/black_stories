@@ -13,6 +13,8 @@ class ChatOrchestrator:
         Initializes the ChatOrchestrator.
         """
         self.ollama_host = ollama_host
+        self.provider1_name = provider1 # Store provider name
+        self.provider2_name = provider2 # Store provider name
         self.narrator = self._get_provider(provider1, model1_name)
         self.detective = self._get_provider(provider2, model2_name)
         self.console = Console()
@@ -47,14 +49,19 @@ class ChatOrchestrator:
         
         # 1. Narrator generates the story
         story_prompt = self.narrator_prompt + "\nPor favor, genera una Black Story ahora."
-        full_story = self.narrator.generate_content(story_prompt)
+        narrator_full_response = self.narrator.generate_content(story_prompt)
         
-        if not full_story:
-            self.console.print("[bold red]Error: The Narrator failed to generate a story.[/bold red]")
+        if not narrator_full_response:
+            self.console.print("[bold red]Error: El Narrador no ha podido generar una historia.[/bold red]")
             return
 
-        # Extract summary and question for the detective
-        summary_and_question_prompt = f"Extract the summary and the question from the following Black Story, but not the answer:\n\n{full_story}"
+        # Extract summary, question, and solution from the narrator's full response
+        # Assuming the narrator_full_response contains "Historia:", "Pregunta:", "Solución:"
+        story_parts = narrator_full_response.split("Solución:", 1)
+        full_story_context = story_parts[0].strip()
+        solution = story_parts[1].strip() if len(story_parts) > 1 else "No se encontró la solución."
+
+        summary_and_question_prompt = f"Extrae el resumen y la pregunta clave de la siguiente Black Story, pero no la solución:\n\n{full_story_context}"
         summary_and_question = self.narrator.generate_content(summary_and_question_prompt)
 
         self.console.print("\n[bold blue]Narrador:[/bold blue]")
@@ -62,9 +69,9 @@ class ChatOrchestrator:
         self.conversation_history.append(f"**Narrador:**\n{summary_and_question}\n")
 
         # 2. Detective starts asking questions
-        self._game_loop(summary_and_question, full_story)
+        self._game_loop(summary_and_question, solution, full_story_context)
 
-    def _game_loop(self, story_summary, full_story):
+    def _game_loop(self, story_summary, solution, full_story_context):
         """
         Manages the main game loop of questions and answers.
         """
@@ -72,8 +79,9 @@ class ChatOrchestrator:
         while turn < 10:
             turn += 1
             # Detective's turn
-            detective_turn_prompt = self.detective_prompt + f"\nAquí está el resumen de la historia: '{story_summary}'\nHistorial de la conversación:\n{''.join(self.conversation_history)}\n¿Cuál es tu siguiente pregunta?"
-            question = self.detective.generate_content(detective_turn_prompt)
+            # The detective model gets the full history, but the user only sees the new question
+            detective_model_prompt = self.detective_prompt + f"\nAquí está el resumen de la historia: '{story_summary}'\nHistorial de la conversación:\n{''.join(self.conversation_history)}\n¿Cuál es tu siguiente pregunta?"
+            question = self.detective.generate_content(detective_model_prompt)
 
             if not question:
                 self.console.print("[bold red]Error: El Detective no ha hecho ninguna pregunta.[/bold red]")
@@ -83,13 +91,15 @@ class ChatOrchestrator:
             self.conversation_history.append(f"**Detective:** {question}\n")
 
             if question.lower().strip().startswith("resuelvo:"):
-                self._narrator_evaluates(question, full_story)
+                self._narrator_evaluates(question, solution, full_story_context)
                 return
             
-            input("\nPresiona Enter para obtener la respuesta del Narrador...")
+            # Conditional "Press Enter" interaction
+            if self.provider1_name.lower() == 'gemini' and self.provider2_name.lower() == 'gemini':
+                input("\nPresiona Enter para obtener la respuesta del Narrador...")
 
             # Narrator's turn
-            narrator_turn_prompt = self.narrator_prompt + f"\nLa historia completa es: '{full_story}'\nLa pregunta del detective es: '{question}'\n¿Cuál es tu respuesta?"
+            narrator_turn_prompt = self.narrator_prompt + f"\nLa historia completa es: '{full_story_context}'\nLa pregunta del detective es: '{question}'\n¿Cuál es tu respuesta?"
             
             while True:
                 answer = self.narrator.generate_content(narrator_turn_prompt)
@@ -104,18 +114,18 @@ class ChatOrchestrator:
         
         # After 10 turns, the detective must solve
         self.console.print("\n[bold yellow]Has alcanzado el límite de 10 preguntas. Ahora debes resolver el misterio.[/bold yellow]")
-        detective_turn_prompt = self.detective_prompt + f"\nAquí está el resumen de la historia: '{story_summary}'\nHistorial de la conversación:\n{''.join(self.conversation_history)}\nDebes resolver el misterio. Empieza tu respuesta con 'RESUELVO:'."
-        question = self.detective.generate_content(detective_turn_prompt)
+        detective_model_prompt = self.detective_prompt + f"\nAquí está el resumen de la historia: '{story_summary}'\nHistorial de la conversación:\n{''.join(self.conversation_history)}\nDebes resolver el misterio. Empieza tu respuesta con 'RESUELVO:'."
+        question = self.detective.generate_content(detective_model_prompt)
         self.console.print(f"\n[bold green]Detective:[/bold green] {question}")
         self.conversation_history.append(f"**Detective:** {question}\n")
-        self._narrator_evaluates(question, full_story)
+        self._narrator_evaluates(question, solution, full_story_context)
 
 
-    def _narrator_evaluates(self, final_answer, full_story):
+    def _narrator_evaluates(self, final_answer, solution, full_story_context):
         """
         The Narrator evaluates the Detective's final answer.
         """
-        evaluation_prompt = f"La respuesta final del detective es: '{final_answer}'. La historia real es: '{full_story}'. ¿Resolvió el detective el misterio? Responde con '¡Has ganado!' o '¡Has perdido!' y luego revela la solución completa."
+        evaluation_prompt = f"La respuesta final del detective es: '{final_answer}'. La solución real es: '{solution}'. ¿Resolvió el detective el misterio? Responde con '¡Has ganado!' o '¡Has perdido!' y luego revela la solución completa."
         result = self.narrator.generate_content(evaluation_prompt)
         
         self.console.print(f"\n[bold blue]Narrador:[/bold blue] {result}")
